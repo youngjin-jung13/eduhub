@@ -1,0 +1,9 @@
+# DB 설치 없이 바로 실행하는 로컬 데모용 프로필. H2 메모리 DB + 예시 데이터.
+# 실행: SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
+spring:
+  datasource:
+    url: jdbc:h2:mem:eduhub;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed

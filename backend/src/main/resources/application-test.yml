@@ -5,3 +5,5 @@ spring:
     url: jdbc:h2:mem:eduhub;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
     username: sa
     password:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed

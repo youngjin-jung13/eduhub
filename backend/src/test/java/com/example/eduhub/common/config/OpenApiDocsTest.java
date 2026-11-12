@@ -27,4 +27,21 @@ class OpenApiDocsTest {
         .andExpect(jsonPath("$.info.title").value("EduHub API"))
         .andExpect(jsonPath("$.paths['/api/health'].get").exists());
   }
+
+  @Test
+  void apiDocs_containsCourseEndpointWithTagAndParameters() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths['/api/v1/courses'].get.tags[0]").value("Course"))
+        .andExpect(
+            jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='keyword')].description")
+                .exists())
+        .andExpect(
+            jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='category')]").exists())
+        .andExpect(
+            jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='page')]").exists())
+        .andExpect(
+            jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='size')]").exists());
+  }
 }

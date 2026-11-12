@@ -1,0 +1,172 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f5f7fa;
+  color: #1f2937;
+  font-family: 'Pretendard', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.page {
+  max-width: 880px;
+  margin: 48px auto;
+  padding: 32px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+h1 {
+  margin: 0 0 24px;
+  text-align: center;
+  font-size: 28px;
+}
+
+.search {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.search input,
+.search select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.search input {
+  flex: 1;
+  max-width: 360px;
+}
+
+.search select {
+  min-width: 120px;
+  background: #fff;
+}
+
+.search button {
+  height: 40px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 6px;
+  background: #1976d2;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search button:hover {
+  background: #1565c0;
+}
+
+.courses {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.courses th,
+.courses td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.courses th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.courses th:nth-child(2),
+.courses th:nth-child(3),
+.courses td:nth-child(2),
+.courses td:nth-child(3) {
+  width: 120px;
+  text-align: center;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-open {
+  background: #e6f4ea;
+  color: #1e7e34;
+}
+
+.badge-closed {
+  background: #f1f3f5;
+  color: #6b7280;
+}
+
+.empty {
+  text-align: center !important;
+  color: #6b7280;
+}
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 20px;
+}
+
+.pagination button {
+  min-width: 36px;
+  height: 32px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pagination button.current {
+  background: #1976d2;
+  border-color: #1976d2;
+  color: #fff;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.message {
+  margin: 12px 0 0;
+  text-align: center;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.message.error {
+  color: #c62828;
+}
+
+@media (max-width: 600px) {
+  .page {
+    margin: 0;
+    padding: 16px;
+    border-radius: 0;
+  }
+
+  .search {
+    flex-wrap: wrap;
+  }
+
+  .search input {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
