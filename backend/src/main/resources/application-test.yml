@@ -1,8 +1,9 @@
 # 자동화 테스트용. 외부 DB 없이 돌 수 있게 H2를 PostgreSQL 호환 모드로 쓴다.
 # 주의: 락·동시성 동작은 PostgreSQL과 다르므로 NFR-01 동시성 테스트는 실제 PostgreSQL에서 다시 검증해야 한다.
+# 테스트 컨텍스트마다 별도 메모리 DB를 쓴다 (커밋하는 테스트가 다른 컨텍스트의 시드 기반 단정을 깨지 않게).
 spring:
   datasource:
-    url: jdbc:h2:mem:eduhub;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:eduhub-${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
     username: sa
     password:
   flyway:

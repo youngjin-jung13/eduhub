@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.eduhub.course.repository.CourseRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class CourseControllerTest {
 
   @Autowired private MockMvc mockMvc;
+  @Autowired private CourseRepository courseRepository;
 
   @Test
   void list_withoutFilters_returnsFirstPage() throws Exception {
@@ -76,11 +78,142 @@ class CourseControllerTest {
   void list_unknownCategory_isBadRequest() throws Exception {
     mockMvc
         .perform(get("/api/v1/courses").param("category", "UNKNOWN"))
-        .andExpect(status().isBadRequest());
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
   }
 
   @Test
   void list_sizeOverLimit_isBadRequest() throws Exception {
-    mockMvc.perform(get("/api/v1/courses").param("size", "101")).andExpect(status().isBadRequest());
+    mockMvc
+        .perform(get("/api/v1/courses").param("size", "101"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  // ---- FR-02 상세 (db/seed/R__seed_course_sessions.sql 기준) ----
+
+  @Test
+  void detail_returnsCourseWithSessionsOrderedByStartsAt() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", idOf("클린 아키텍처")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(idOf("클린 아키텍처")))
+        .andExpect(jsonPath("$.title").value("클린 아키텍처"))
+        .andExpect(jsonPath("$.category").value("DEVELOPMENT"))
+        .andExpect(jsonPath("$.categoryName").value("개발"))
+        .andExpect(jsonPath("$.status").value("OPEN"))
+        .andExpect(jsonPath("$.statusName").value("운영중"))
+        .andExpect(jsonPath("$.sessions", hasSize(3)))
+        // 지난 회차(2020)도 포함, 시작 일시 오름차순 (삽입 순서와 다름)
+        .andExpect(jsonPath("$.sessions[0].startsAt").value("2020-03-02T09:00:00+09:00"))
+        .andExpect(jsonPath("$.sessions[0].endsAt").value("2020-03-02T18:00:00+09:00"))
+        .andExpect(jsonPath("$.sessions[0].location").value("본사 2층 세미나실"))
+        .andExpect(jsonPath("$.sessions[0].capacity").value(25))
+        .andExpect(jsonPath("$.sessions[0].remainingSeats").value(25))
+        .andExpect(jsonPath("$.sessions[0].status").value("CLOSED"))
+        .andExpect(jsonPath("$.sessions[0].statusName").value("종료"))
+        .andExpect(jsonPath("$.sessions[1].id").isNumber())
+        .andExpect(jsonPath("$.sessions[1].startsAt").value("2099-03-02T09:00:00+09:00"))
+        .andExpect(jsonPath("$.sessions[1].location").value("본사 3층 대회의실"))
+        .andExpect(jsonPath("$.sessions[1].capacity").value(30))
+        .andExpect(jsonPath("$.sessions[1].remainingSeats").value(30))
+        .andExpect(jsonPath("$.sessions[1].status").value("OPEN"))
+        .andExpect(jsonPath("$.sessions[1].statusName").value("운영중"))
+        .andExpect(jsonPath("$.sessions[2].startsAt").value("2099-04-06T09:00:00+09:00"))
+        .andExpect(jsonPath("$.sessions[2].capacity").value(20))
+        .andExpect(jsonPath("$.sessions[2].remainingSeats").value(20));
+  }
+
+  @Test
+  void detail_capacityOneAndClosedSession() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", idOf("Kotlin 입문")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sessions", hasSize(2)))
+        .andExpect(jsonPath("$.sessions[0].capacity").value(1))
+        .andExpect(jsonPath("$.sessions[0].remainingSeats").value(1))
+        .andExpect(jsonPath("$.sessions[0].status").value("OPEN"))
+        .andExpect(jsonPath("$.sessions[1].status").value("CLOSED"))
+        .andExpect(jsonPath("$.sessions[1].statusName").value("종료"));
+  }
+
+  /**
+   * 한국 시간 오전 8시 시작 = UTC로는 전날 23시. DB에서는 UTC로 읽히므로(NORMALIZE_UTC) DTO의 Asia/Seoul 변환이 빠지면
+   * "2099-06-30T23:00:00Z"가 나와 실패한다.
+   */
+  @Test
+  void detail_earlyMorningSession_isReturnedInSeoulTime() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", idOf("PostgreSQL 운영")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sessions", hasSize(1)))
+        .andExpect(jsonPath("$.sessions[0].startsAt").value("2099-07-01T08:00:00+09:00"))
+        .andExpect(jsonPath("$.sessions[0].endsAt").value("2099-07-01T12:00:00+09:00"));
+  }
+
+  @Test
+  void detail_courseWithoutSessions_returnsEmptyList() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", idOf("Spring Boot 기초")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.title").value("Spring Boot 기초"))
+        .andExpect(jsonPath("$.sessions", hasSize(0)));
+  }
+
+  @Test
+  void detail_closedCourse_isViewable() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", idOf("테스트 주도 개발")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CLOSED"))
+        .andExpect(jsonPath("$.statusName").value("종료"))
+        .andExpect(jsonPath("$.sessions", hasSize(1)))
+        .andExpect(jsonPath("$.sessions[0].startsAt").value("2020-06-01T09:00:00+09:00"));
+  }
+
+  @Test
+  void detail_unknownCourse_isNotFound() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/{courseId}", 999_999))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404))
+        .andExpect(jsonPath("$.code").value("COURSE_NOT_FOUND"));
+  }
+
+  @Test
+  void detail_nonNumericId_isValidationFailed() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  @Test
+  void detail_zeroId_isValidationFailed() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses/0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  // ---- 공통 오류 응답 (실제 MVC 설정 기준) ----
+
+  @Test
+  void unknownRoute_isNotFoundWithGenericCode() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/no-such-route"))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.status").value(404))
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  private long idOf(String title) {
+    return courseRepository.findAll(CourseRepository.titleContainsIgnoreCase(title)).stream()
+        .filter(course -> course.getTitle().equals(title))
+        .findFirst()
+        .orElseThrow()
+        .getId();
   }
 }

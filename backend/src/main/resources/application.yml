@@ -13,9 +13,15 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
-        # D-01(회차 시작 1일 전) 계산 기준 타임존.
+        # 시간대 없는 타임스탬프(LocalDateTime 등)를 JDBC로 주고받을 때 쓰는 기준 시간대.
+        # timestamptz(OffsetDateTime)의 응답 표시(+09:00)나 D-01 계산을 보장하지 않는다.
+        # 그 보장은 응답 DTO의 명시 변환(CourseSessionResponse.from, Asia/Seoul)과 주입된 Clock이 한다.
         jdbc:
           time_zone: Asia/Seoul
+        # OffsetDateTime을 UTC로 정규화해 저장·조회한다. H2(test·local)도 PostgreSQL처럼 UTC로 읽히므로
+        # DTO 변환이 빠지면 test 프로필의 +09:00 검사가 실패한다 (FR-02 R6 회귀 방지).
+        timezone:
+          default_storage: NORMALIZE_UTC
   flyway:
     enabled: true
     locations: classpath:db/migration

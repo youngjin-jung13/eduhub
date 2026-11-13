@@ -1,17 +1,24 @@
 package com.example.eduhub.course.api;
 
 import com.example.eduhub.common.api.PageResponse;
+import com.example.eduhub.course.api.dto.CourseDetailResponse;
 import com.example.eduhub.course.api.dto.CourseResponse;
 import com.example.eduhub.course.domain.CourseCategory;
 import com.example.eduhub.course.service.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,5 +54,21 @@ public class CourseController {
           int size) {
     var pageable = PageRequest.of(page, size, Sort.by("id"));
     return PageResponse.from(courseService.search(keyword, category, pageable));
+  }
+
+  @Operation(summary = "교육과정 상세 조회", description = "과정 정보와 회차(일정, 장소, 정원, 남은 자리)를 조회한다. (FR-02)")
+  @ApiResponse(responseCode = "200", description = "조회 성공")
+  @ApiResponse(
+      responseCode = "400",
+      description = "과정 ID가 숫자가 아니거나 0 이하 (code=VALIDATION_FAILED)",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "과정이 없음 (code=COURSE_NOT_FOUND)",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @GetMapping("/{courseId}")
+  public CourseDetailResponse detail(
+      @Parameter(description = "과정 ID", example = "1") @PathVariable @Positive Long courseId) {
+    return courseService.getDetail(courseId);
   }
 }

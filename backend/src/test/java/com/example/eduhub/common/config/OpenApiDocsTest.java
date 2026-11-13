@@ -1,5 +1,6 @@
 package com.example.eduhub.common.config;
 
+import static org.hamcrest.Matchers.endsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -43,5 +44,30 @@ class OpenApiDocsTest {
             jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='page')]").exists())
         .andExpect(
             jsonPath("$.paths['/api/v1/courses'].get.parameters[?(@.name=='size')]").exists());
+  }
+
+  @Test
+  void apiDocs_containsCourseDetailEndpoint() throws Exception {
+    String path = "$.paths['/api/v1/courses/{courseId}'].get";
+    mockMvc
+        .perform(get("/v3/api-docs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(path + ".tags[0]").value("Course"))
+        .andExpect(jsonPath(path + ".parameters[?(@.name=='courseId')]").exists())
+        .andExpect(jsonPath(path + ".parameters[?(@.name=='courseId')].in").value("path"))
+        .andExpect(
+            jsonPath(path + ".responses['200'].content['*/*'].schema['$ref']")
+                .value(endsWith("/CourseDetailResponse")))
+        .andExpect(jsonPath(path + ".responses['400']").exists())
+        .andExpect(jsonPath(path + ".responses['404']").exists())
+        .andExpect(
+            jsonPath("$.components.schemas.CourseDetailResponse.properties.sessions").exists())
+        .andExpect(
+            jsonPath("$.components.schemas.CourseSessionResponse.properties.remainingSeats")
+                .exists())
+        .andExpect(
+            jsonPath("$.components.schemas.CourseSessionResponse.properties.startsAt").exists())
+        .andExpect(
+            jsonPath("$.components.schemas.CourseSessionResponse.properties.status").exists());
   }
 }
