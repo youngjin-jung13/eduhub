@@ -105,7 +105,7 @@ Get-Content C:\eduhub-staging\backend\deploy-history.log -Tail 1                
 
 | 메시지·상태 | 할 일 |
 |---|---|
-| deploy 잡이 `Waiting for a runner to pick up this job…` | Settings → Actions → Runners에서 러너가 **Idle**인지, 이름표 `eduhub-staging`이 있는지. 꺼져 있으면 관리자 PowerShell에서 `Get-Service actions.runner.* \| Start-Service` |
+| deploy 잡이 `Waiting for a runner to pick up this job…` | Settings → Actions → Runners에서 러너가 **Idle**인지, 이름표 `eduhub-staging`이 있는지. Offline이면 스테이징 PC에서 `cd C:\actions-runner; .\run.cmd` (서비스로 설치한 PC는 관리자 PowerShell에서 `Get-Service actions.runner.* \| Start-Service`) |
 | deploy 잡이 승인 없이 바로 실행됨 | `staging` 환경에 Required reviewers가 없다 → 설정 후 이 사실을 팀에 알린다 |
 | `staging variable BACKEND_ROOT is not set` | Environments → `staging` → Variables에 `BACKEND_ROOT`, `APP_URL` 추가 |
 | `… cannot be loaded because running scripts is disabled` | 관리자 PowerShell: `Set-ExecutionPolicy RemoteSigned -Scope LocalMachine` |
@@ -215,7 +215,7 @@ git switch -c hotfix/<짧은-설명>
 | `main` 병합 규칙 (Ruleset `main-protection`: PR 필수, `backend`·`frontend` 필수 체크) | 저장소 관리자, Settings → Rules → Rulesets |
 | `staging` 배포 승인 | `staging` 환경의 Required reviewers |
 | 스테이징 비밀 값 (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `EDUHUB_ADMIN_USERNAME`, `EDUHUB_ADMIN_PASSWORD`, `EDUHUB_USER_USERNAME`, `EDUHUB_USER_PASSWORD`) | 저장소 관리자, Settings → Environments → `staging` → Environment secrets |
-| 스테이징 변수 (`BACKEND_ROOT`, `APP_URL`) | 같은 화면의 Environment variables |
+| 스테이징 변수 (`BACKEND_ROOT`, `APP_URL`, `FRONTEND_WEB_ROOT`(프론트 배포를 만들면 사용)) | 같은 화면의 Environment variables |
 | 운영 비밀 값 | 운영 비밀 저장소. 개발 PC·이 저장소에는 두지 않는다 |
 | 장애 연락 | 팀 채널 (담당자 이름은 팀에서 채운다) |
 
@@ -224,10 +224,17 @@ git switch -c hotfix/<짧은-설명>
 1. **승인 게이트 먼저** (GitHub 화면): Settings → Environments → `staging` → **Required reviewers**에 승인자 추가, **Deployment branches and tags**를 `main`으로 제한 → Save protection rules.
    워크플로우가 처음 돌 때 GitHub가 `staging`을 **보호 규칙 없이** 자동으로 만들기 때문에, 이것을 하기 전에 러너를 붙이면 대기 중이던 deploy 잡이 승인 없이 실행된다.
    Actions에 `Waiting for a runner`로 대기 중인 **Deploy backend** 실행이 있으면 **Cancel workflow**로 먼저 취소한다.
-2. Secrets 7개와 Variables 2개 등록 (위 표)
+2. Secrets 7개와 Variables 3개 등록 (위 표)
 3. 스테이징 DB: PostgreSQL을 준비하고 `DB_URL`(예: `jdbc:postgresql://localhost:5432/eduhub_staging`)을 Secrets에 넣는다
-4. 러너 설치: Settings → Actions → Runners → **New self-hosted runner** (Windows, x64)의 명령. 이름표에 `eduhub-staging`, 서비스로 실행
-5. 관리자 PowerShell에서 실행 정책과 작업 등록
+4. 러너 설치: Settings → Actions → Runners → **New self-hosted runner** (Windows, x64)의 명령을 `C:\actions-runner`에서 실행. 이름표에 `eduhub-staging`.
+   **이 PC는 서비스로 등록하지 않고 `run.cmd`로 띄운다** (서비스로 하면 계정 비밀번호를 Windows에 저장해야 한다). 서비스 질문에 `N`으로 답하고:
+
+```powershell
+cd C:\actions-runner
+.\run.cmd          # "Listening for Jobs"가 나오면 준비. 이 창을 닫거나 로그아웃하면 러너도 멈춘다 → 배포 전에 다시 띄운다
+```
+
+5. 실행 정책과 작업 등록
 
 ```powershell
 Get-ExecutionPolicy -Scope LocalMachine      # RemoteSigned가 아니면 다음 줄
@@ -236,12 +243,14 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine
 
 **`-JavaExe`에 JDK 21의 java.exe를 지정한다.** jar는 Java 21로 빌드되는데, 이 PC의 시스템 PATH에 있는 `java`는 Java 11(Zulu 11)이다. 지정하지 않으면 스크립트가 `Java 11 … is too old`로 등록을 멈춘다.
 
+러너를 `run.cmd`로 띄우는 이 PC는 `-Interactive`로 등록한다 (비밀번호 없음, 관리자 권한 불필요, 로그인해 있는 동안만 실행):
+
 ```powershell
 cd D:\claude
-powershell -ExecutionPolicy Bypass -File .\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -User <러너 서비스 계정> -JavaExe "C:\Users\GSOL-PC-031\.jdks\jdk-21.0.13+9\bin\java.exe"
+powershell -ExecutionPolicy Bypass -File .\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -Interactive -JavaExe "C:\Users\GSOL-PC-031\.jdks\jdk-21.0.13+9\bin\java.exe"
 Get-ScheduledTask -TaskName EduHubBackend | Select-Object TaskName, State      # Ready
 ```
 
-러너 서비스 계정이 `C:\Users\GSOL-PC-031\.jdks\...`를 읽을 수 없으면 백엔드가 뜨지 않는다. 그럴 때는 JDK 21을 **모든 사용자용**(예: `C:\Program Files\...`)으로 설치하고 그 경로로 다시 등록한다.
+러너를 서비스로 띄우는 PC라면 `-Interactive` 대신 `-User <러너 서비스 계정>`으로 등록한다 (관리자 PowerShell, 그 계정의 비밀번호 입력). 이때 서비스 계정이 `C:\Users\GSOL-PC-031\.jdks\...`를 읽을 수 없으면 백엔드가 뜨지 않으므로, JDK 21을 **모든 사용자용**(예: `C:\Program Files\...`)으로 설치하고 그 경로로 등록한다.
 
 6. 확인: Actions → **Runner check** → **Run workflow**. `2.` 단계에 `task java: Java 21 at …`가 나오면 준비 끝
