@@ -2,7 +2,13 @@
   "permissions": {
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)"
+      "Read(./.env.*)",
+      "Bash(*deploy-backend*)",
+      "Bash(*deploy-frontend*)"
+    ],
+    "ask": [
+      "Edit(./.github/workflows/**)",
+      "Bash(gh workflow run *)"
     ]
   }
 }
