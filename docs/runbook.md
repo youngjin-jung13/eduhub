@@ -16,7 +16,9 @@
 | `main`에 병합했는데 스테이징이 그대로 | 2-1 (승인 대기인지 확인) |
 | 배포 직후 스모크 테스트 실패, `/api/health` 오류, 로그인 불가 | 3 |
 | Actions의 deploy 잡이 `Waiting for a runner…` | 2-4 |
-| 스테이징 PC에서 백엔드가 아예 안 뜬다 | 2-4, 그다음 3 |
+| 스테이징 PC에서 백엔드가 아예 안 뜬다 | 7 (재부팅 뒤라면), 2-4, 그다음 3 |
+| 스테이징 PC를 재부팅·로그아웃했다 | 7 |
+| 로그에 `Connection to localhost:5432 refused` 또는 `password authentication failed` | 7 |
 | 운영(또는 스테이징)에 급한 버그, AI를 쓸 수 없다 | 5 |
 
 ## 1. 로컬 빌드·테스트
@@ -185,6 +187,16 @@ cd D:\claude\frontend
 npm run dev
 ```
 
+**스테이징 백엔드(8080)에 화면 붙여 보기**: 개발 서버의 API 프록시 대상을 8080으로 바꿔 띄운다. Claude 앱에서는 `.claude/launch.json`의 `frontend-staging`과 같다.
+
+```powershell
+cd D:\claude\frontend
+$env:EDUHUB_API_TARGET = 'http://localhost:8080'
+npm run dev -- --port 3002 --strictPort
+```
+
+http://localhost:3002 → **과정 관리** 로그인은 스테이징 계정(`staging-admin`, 비밀번호는 git에서 무시되는 `D:\claude\.env.staging`). 스테이징 DB에는 예시 데이터가 없으므로 처음에는 목록이 비어 있는 것이 정상이다.
+
 MFE 전환과 화면 폴더 배포(교재 7-3·7-4)를 하면 이 절에 배포·롤백 절차를 추가한다.
 
 ## 5. 수동 핫픽스 (AI 없이)
@@ -225,7 +237,25 @@ git switch -c hotfix/<짧은-설명>
    워크플로우가 처음 돌 때 GitHub가 `staging`을 **보호 규칙 없이** 자동으로 만들기 때문에, 이것을 하기 전에 러너를 붙이면 대기 중이던 deploy 잡이 승인 없이 실행된다.
    Actions에 `Waiting for a runner`로 대기 중인 **Deploy backend** 실행이 있으면 **Cancel workflow**로 먼저 취소한다.
 2. Secrets 7개와 Variables 3개 등록 (위 표)
-3. 스테이징 DB: PostgreSQL을 준비하고 `DB_URL`(예: `jdbc:postgresql://localhost:5432/eduhub_staging`)을 Secrets에 넣는다
+3. 스테이징 DB: PostgreSQL 16을 설치하고 데이터 폴더를 **직접** 만든다.
+   이 PC에서는 설치 프로그램(EDB)의 마지막 단계가 `The database cluster initialisation failed`(로그: `Failed to reset the ACL (C:\Program Files\PostgreSQL\16\data)`)로 실패해 서비스가 만들어지지 않았다. 프로그램 파일은 설치되므로, 권한 문제가 없는 `C:\eduhub-staging\pgdata`에 직접 만든다 (일반 PowerShell).
+
+```powershell
+winget install -e --id PostgreSQL.PostgreSQL.16 --interactive
+& "C:\Program Files\PostgreSQL\16\bin\initdb.exe" -D C:\eduhub-staging\pgdata -U postgres -E UTF8 --locale=C -A scram-sha-256 -W   # postgres 관리자 비밀번호를 정한다 (메모 필수)
+& "C:\Program Files\PostgreSQL\16\bin\pg_ctl.exe" -D C:\eduhub-staging\pgdata -l C:\eduhub-staging\pgdata\server.log start
+& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -h localhost
+```
+
+   `postgres=#`에서 앱 전용 계정과 DB를 만든다. 첫 줄의 `''` **사이에** `D:\claude\.env.staging`의 `DB_PASSWORD=` 뒤 값을 붙여 넣는다 (psql 창은 마우스 오른쪽 클릭이 붙여넣기). GitHub Secret `DB_PASSWORD`도 **같은 값**이어야 한다. 다르면 배포 때 `password authentication failed for user "eduhub_staging"`가 나고, 그때는 같은 방법으로 `ALTER USER eduhub_staging WITH PASSWORD '';`를 실행한다.
+
+```sql
+CREATE USER eduhub_staging WITH PASSWORD '';
+CREATE DATABASE eduhub_staging OWNER eduhub_staging;
+```
+
+   Secrets: `DB_URL` = `jdbc:postgresql://localhost:5432/eduhub_staging`, `DB_USERNAME` = `eduhub_staging`. 테이블은 첫 기동 때 Flyway가 만든다.
+   psql 안에서는 SQL과 `\q` 같은 psql 명령만 입력한다. PowerShell 명령(`notepad` 등)을 넣으면 SQL 입력으로 쌓여 다음 SQL이 `syntax error`가 난다 → `\r`로 입력을 비운다.
 4. 러너 설치: Settings → Actions → Runners → **New self-hosted runner** (Windows, x64)의 명령을 `C:\actions-runner`에서 실행. 이름표에 `eduhub-staging`.
    **이 PC는 서비스로 등록하지 않고 `run.cmd`로 띄운다** (서비스로 하면 계정 비밀번호를 Windows에 저장해야 한다). 서비스 질문에 `N`으로 답하고:
 
@@ -254,3 +284,45 @@ Get-ScheduledTask -TaskName EduHubBackend | Select-Object TaskName, State      #
 러너를 서비스로 띄우는 PC라면 `-Interactive` 대신 `-User <러너 서비스 계정>`으로 등록한다 (관리자 PowerShell, 그 계정의 비밀번호 입력). 이때 서비스 계정이 `C:\Users\GSOL-PC-031\.jdks\...`를 읽을 수 없으면 백엔드가 뜨지 않으므로, JDK 21을 **모든 사용자용**(예: `C:\Program Files\...`)으로 설치하고 그 경로로 등록한다.
 
 6. 확인: Actions → **Runner check** → **Run workflow**. `2.` 단계에 `task java: Java 21 at …`가 나오면 준비 끝
+
+## 7. 스테이징 PC 재부팅·로그아웃 뒤 다시 띄우기
+
+**언제**: 스테이징 PC를 다시 켰거나 로그아웃했다. 이 PC는 비밀번호를 Windows에 저장하지 않는 방식이라 아래 셋이 **로그인해 있는 동안만** 돈다.
+**누가·어디서**: 스테이징 PC에 로그인한 사람, 일반 PowerShell (관리자 아님)
+**걸리는 시간**: 약 1분
+
+| 무엇 | 재부팅 뒤 | 다시 띄우는 법 |
+|---|---|---|
+| PostgreSQL (`C:\eduhub-staging\pgdata`) | 꺼짐 | 7-1 |
+| 러너 `staging-01` (`run.cmd`) | 꺼짐 | 7-2 |
+| 백엔드 (작업 `EduHubBackend`) | 로그인할 때 자동 시작. 단 DB보다 먼저 뜨면 기동 실패 | 7-3 |
+
+### 7-1. PostgreSQL
+
+```powershell
+& "C:\Program Files\PostgreSQL\16\bin\pg_ctl.exe" -D C:\eduhub-staging\pgdata -l C:\eduhub-staging\pgdata\server.log start
+& "C:\Program Files\PostgreSQL\16\bin\pg_ctl.exe" -D C:\eduhub-staging\pgdata status     # server is running
+```
+
+### 7-2. 러너 (새 PowerShell 창, 닫지 않는다)
+
+```powershell
+cd C:\actions-runner
+.\run.cmd          # "Listening for Jobs"
+```
+
+### 7-3. 백엔드
+
+```powershell
+Start-ScheduledTask -TaskName EduHubBackend
+(Invoke-WebRequest -UseBasicParsing http://localhost:8080/api/health).StatusCode   # 200 (기동에 10~20초)
+```
+
+### 실패하면
+
+| 메시지 | 할 일 |
+|---|---|
+| `pg_ctl: 다른 서버가 가동 중인 것 같음` / `another server might be running` | 이미 떠 있다. `status`로 확인 |
+| 백엔드 로그(`C:\eduhub-staging\backend\logs\eduhub.log`)에 `Connection to localhost:5432 refused` | 7-1을 먼저 하고 7-3을 다시 |
+| `password authentication failed for user "eduhub_staging"` | DB 계정 비밀번호와 GitHub `DB_PASSWORD`가 다르다 → 6절 처음 설정 3의 `ALTER USER` |
+| postgres 관리자 비밀번호를 잊었다 | 스테이징 데이터가 필요 없으면: `pg_ctl … stop` → `Remove-Item -Recurse -Force C:\eduhub-staging\pgdata` → 6절 처음 설정 3을 처음부터 (등록한 데이터는 사라진다) |

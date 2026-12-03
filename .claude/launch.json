@@ -6,6 +6,13 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 3000
+    },
+    {
+      "name": "frontend-staging",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--port", "3002", "--strictPort"],
+      "env": { "EDUHUB_API_TARGET": "http://localhost:8080" },
+      "port": 3002
     }
   ]
 }
