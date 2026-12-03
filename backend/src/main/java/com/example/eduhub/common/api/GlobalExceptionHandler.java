@@ -2,13 +2,19 @@ package com.example.eduhub.common.api;
 
 import com.example.eduhub.common.error.BusinessException;
 import com.example.eduhub.common.error.ErrorCode;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -30,10 +36,23 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  *   <li>5xx 응답은 실제 HTTP 상태를 그대로 쓰되 detail은 고정 문구, code는 INTERNAL_ERROR다. 예외 메시지·스택은 서버 로그에만 남긴다.
  * </ul>
  *
- * <p>TODO(FR-03/FR-04): 다음 예외는 지금 500(또는 @ResponseStatus)으로 처리되므로 명시적인 처리기가 필요하다 — 인증 도입 시
- * AccessDenied·Authentication 예외(403/401), ObjectOptimisticLockingFailureException(관리자 동시 수정, 409),
- * DataIntegrityViolationException(중복 신청 등 제약 위반), 락 대기 시간 초과 예외
- * (PessimisticLockingFailureException·CannotAcquireLockException 등).
+ * <p>FR-03에서 추가한 처리:
+ *
+ * <ul>
+ *   <li>AccessDeniedException·AuthenticationException(@PreAuthorize 등 컨트롤러 안에서 발생): 여기서 응답을 만들지 않고
+ *       그대로 다시 던진다. Spring Security의 ExceptionTranslationFilter가 받아 익명이면 401 UNAUTHENTICATED(+
+ *       WWW-Authenticate), 인증됐으면 403 FORBIDDEN으로 응답한다 (SecurityProblemResponses). catch-all이 500으로
+ *       삼키지 않게 하기 위함이다.
+ *   <li>OptimisticLockingFailureException(ObjectOptimisticLockingFailureException 포함, JPA 버전 검사) →
+ *       409 CONCURRENT_MODIFICATION.
+ *   <li>PessimisticLockingFailureException(CannotAcquireLockException, 락 대기 시간 초과·교착 포함) → 409
+ *       LOCK_TIMEOUT. detail은 고정 문구. PostgreSQL의 lock_timeout 초과(SQLSTATE 55P03
+ *       lock_not_available)는 Hibernate·Spring 예외 변환을 거쳐 CannotAcquireLockException(또는
+ *       PessimisticLockingFailureException)으로 오므로 이 처리기에 걸린다 (H2로는 재현할 수 없어 PostgreSQL 검증은
+ *       FR-04에서).
+ *   <li>DataIntegrityViolationException → 409 DATA_CONFLICT. DB 메시지는 사용자 입력값을 담을 수 있어 응답과 로그 모두에 넣지
+ *       않는다. 로그에는 예외 클래스와(얻을 수 있으면) 제약 이름만 남긴다.
+ * </ul>
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -48,6 +67,52 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail body = ProblemDetail.forStatusAndDetail(errorCode.getStatus(), ex.getMessage());
     body.setProperty(CODE_PROPERTY, errorCode.name());
     return ResponseEntity.status(errorCode.getStatus()).body(body);
+  }
+
+  /**
+   * 보안 예외는 응답을 만들지 않고 다시 던진다. 처리기가 원래 예외를 그대로 던지면 Spring MVC는 다음 처리로 넘기고, 예외는 보안 필터
+   * 체인(ExceptionTranslationFilter)까지 올라가 401·403 ProblemDetail로 바뀐다.
+   */
+  @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+  public void rethrowSecurityException(Exception ex) throws Exception {
+    throw ex;
+  }
+
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> handleOptimisticLock(OptimisticLockingFailureException ex) {
+    log.info("Optimistic lock conflict: {}", ex.getClass().getSimpleName());
+    return problem(ErrorCode.CONCURRENT_MODIFICATION);
+  }
+
+  @ExceptionHandler(PessimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> handlePessimisticLock(
+      PessimisticLockingFailureException ex) {
+    log.warn("Pessimistic lock failure (timeout or deadlock)", ex);
+    return problem(ErrorCode.LOCK_TIMEOUT);
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<ProblemDetail> handleDataIntegrity(DataIntegrityViolationException ex) {
+    // 예외 메시지·스택에는 DB가 돌려준 행 값(사용자 입력)이 들어갈 수 있으므로 남기지 않는다.
+    log.warn(
+        "Data integrity violation: {} (constraint={})",
+        ex.getClass().getSimpleName(),
+        constraintNameOf(ex));
+    return problem(ErrorCode.DATA_CONFLICT);
+  }
+
+  /** 원인 중 Hibernate ConstraintViolationException이 있으면 제약 이름, 없으면 "unknown". */
+  static String constraintNameOf(Throwable ex) {
+    for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+      if (cause instanceof ConstraintViolationException violation
+          && violation.getConstraintName() != null) {
+        return violation.getConstraintName();
+      }
+      if (cause.getCause() == cause) {
+        break;
+      }
+    }
+    return "unknown";
   }
 
   /** 처리기가 없는 예외. @ResponseStatus가 붙은 예외는 그 상태를 따르고, 아니면 500이다. */
@@ -95,6 +160,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
       problemDetail.setProperty(CODE_PROPERTY, codeFor(statusCode).name());
     }
     return response;
+  }
+
+  /** ErrorCode의 상태·기본 메시지·코드로 응답한다 (예외 메시지는 쓰지 않는다). */
+  private static ResponseEntity<ProblemDetail> problem(ErrorCode errorCode) {
+    ProblemDetail body =
+        ProblemDetail.forStatusAndDetail(errorCode.getStatus(), errorCode.getMessage());
+    body.setProperty(CODE_PROPERTY, errorCode.name());
+    return ResponseEntity.status(errorCode.getStatus()).body(body);
   }
 
   /** 프레임워크·@ResponseStatus 4xx의 상태별 코드. */

@@ -23,6 +23,7 @@ import com.example.eduhub.course.domain.CourseStatus;
 import com.example.eduhub.course.repository.CourseRepository;
 import com.example.eduhub.course.repository.CourseSessionRepository;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -41,6 +43,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -53,6 +56,9 @@ class CourseServiceTest {
   @Mock private CourseSessionRepository courseSessionRepository;
   @Mock private ObjectProvider<SessionSeatCounter> seatCounterProvider;
   @Mock private SessionSeatCounter seatCounter;
+
+  /** 생성자 주입용 빈 설정 (record라 @InjectMocks가 직접 만들지 못한다). */
+  @Spy private CourseListProperties courseListProperties = new CourseListProperties(List.of());
 
   @InjectMocks private CourseService courseService;
 
@@ -274,6 +280,68 @@ class CourseServiceTest {
     assertThat(page.getTotalElements()).isEqualTo(1);
     assertThat(page.getNumber()).isZero();
     assertThat(page.getContent().get(0).statusName()).isEqualTo("운영중");
+  }
+
+  // ---- search: 관리자 목록 상단 고정 (실제 정렬은 CoursePinnedListTest가 시드로 검증) ----
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void search_pinnedWithConfiguredTitles_usesUnsortedPageWithSameNumberAndSize() {
+    CourseService service = serviceWithPinnedTitles(List.of("통계 기초"));
+    Pageable pageable = PageRequest.of(2, 5, Sort.by("id"));
+    when(courseRepository.findAll(any(Specification.class), any(Pageable.class)))
+        .thenReturn(new PageImpl<>(List.of(course(15L, "통계 기초", CourseStatus.OPEN))));
+
+    Page<CourseResponse> page = service.search(null, null, null, true, pageable);
+
+    assertThat(page.getContent()).extracting(CourseResponse::title).containsExactly("통계 기초");
+    ArgumentCaptor<Pageable> used = ArgumentCaptor.forClass(Pageable.class);
+    verify(courseRepository).findAll(any(Specification.class), used.capture());
+    assertThat(used.getValue().getPageNumber()).isEqualTo(2);
+    assertThat(used.getValue().getPageSize()).isEqualTo(5);
+    assertThat(used.getValue().getSort().isUnsorted()).isTrue();
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void search_notPinned_passesPageableAsIs() {
+    CourseService service = serviceWithPinnedTitles(List.of("통계 기초"));
+    Pageable pageable = PageRequest.of(0, 10, Sort.by("id"));
+    stubFindAll(pageable, course(1L, "클린 아키텍처", CourseStatus.OPEN));
+
+    service.search(null, null, null, false, pageable);
+    service.search(null, null, null, pageable);
+
+    verify(courseRepository, times(2)).findAll(any(Specification.class), eq(pageable));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void search_pinnedWithoutConfiguredTitles_passesPageableAsIs() {
+    CourseService service = serviceWithPinnedTitles(List.of());
+    Pageable pageable = PageRequest.of(0, 10, Sort.by("id"));
+    stubFindAll(pageable, course(1L, "클린 아키텍처", CourseStatus.OPEN));
+
+    service.search(null, null, null, true, pageable);
+
+    verify(courseRepository).findAll(any(Specification.class), eq(pageable));
+  }
+
+  @Test
+  void courseListProperties_nullOrBlankTitles_areDropped() {
+    assertThat(new CourseListProperties(null).pinnedTitles()).isEmpty();
+    assertThat(
+            new CourseListProperties(Arrays.asList("a", " ", null, " a ", "b", "\tb\n"))
+                .pinnedTitles())
+        .containsExactly("a", "b");
+  }
+
+  private CourseService serviceWithPinnedTitles(List<String> titles) {
+    return new CourseService(
+        courseRepository,
+        courseSessionRepository,
+        seatCounterProvider,
+        new CourseListProperties(titles));
   }
 
   @SuppressWarnings("unchecked")

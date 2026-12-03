@@ -49,7 +49,8 @@ SPRING_PROFILES_ACTIVE=local ./gradlew bootRun   # DB 설치 없이 H2 메모리
   - 스키마 마이그레이션은 정수 버전 `V<n>__설명.sql`만 쓴다. 여러 기능이 병렬로 진행되면 번호는 머지 시점에 정한다.
   - 기존 테이블에 NOT NULL 컬럼을 추가할 때는 `DEFAULT` 또는 백필을 넣는다 (시드 행이 있는 test·local에서만 실패하는 것을 막기 위해).
   - 예시 데이터는 `db/seed`에 두고 local·test 프로필에서만 적용한다. 새 시드는 반복 마이그레이션 `R__seed_<이름>.sql`로 만들고, ID를 직접 넣지 않고 조회로 참조하며(`(select id from course where title = '...')`), 날짜는 시간이 지나도 의미가 바뀌지 않게 먼 과거(2020)·먼 미래(2099)로 쓴다. 영구 DB(dev·운영)에서는 `db/seed`를 켜지 않는다.
-- **프로필**: `application.yml`(공통, 기본 프로필 dev) / `application-dev.yml`(PostgreSQL, 접속 정보는 전부 환경 변수) / `application-local.yml`(H2 + 예시 데이터, DB 없이 데모 실행) / `application-test.yml`(H2 + 예시 데이터). 테스트 클래스는 `@ActiveProfiles("test")`를 붙인다.
+  - 자동 테스트는 `db/seed`의 데이터(과정 17건 등)를 기준으로 개수를 검사한다. 화면 데모·캡처용으로만 필요한 데이터는 `db/seed`가 아니라 `db/seed-local`(`local` 프로필 전용, `R__seed_local_*.sql`)에 넣는다. 같은 키가 있으면 건너뛰도록(`where not exists`) 작성한다. `db/seed`를 바꾸면 테스트의 기대 건수도 함께 고친다.
+- **프로필**: `application.yml`(공통, 기본 프로필 dev) / `application-dev.yml`(PostgreSQL, 접속 정보는 전부 환경 변수) / `application-local.yml`(H2 + 예시 데이터 + 데모 전용 `db/seed-local`, DB 없이 데모 실행) / `application-test.yml`(H2 + 예시 데이터). 테스트 클래스는 `@ActiveProfiles("test")`를 붙인다.
 - **공통 설정의 의도**
   - `open-in-view: false`: N+1 문제를 개발 중에 드러내기 위해 (NFR-02).
   - `hibernate.timezone.default_storage: NORMALIZE_UTC`: `timestamptz`를 H2·PostgreSQL 모두 UTC로 읽게 맞춘다. H2 테스트에서도 시간대 변환 누락이 드러나게 하기 위해서다.

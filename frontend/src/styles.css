@@ -170,3 +170,463 @@ h1 {
     flex-basis: 100%;
   }
 }
+
+/* ---- 관리자 화면 (/admin/courses) ---- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.page-header h1 {
+  margin: 0;
+  text-align: left;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.back-link {
+  color: #4b5563;
+  font-size: 14px;
+}
+
+button.primary,
+.page-header button {
+  height: 40px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 6px;
+  background: #1976d2;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary:hover:not(:disabled),
+.page-header button:hover:not(:disabled) {
+  background: #1565c0;
+}
+
+.panel button,
+.sessions button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.panel button.primary {
+  border-color: #1976d2;
+  background: #1976d2;
+  color: #fff;
+}
+
+.panel button.danger,
+.sessions button.danger {
+  border-color: #ef9a9a;
+  color: #c62828;
+}
+
+.panel button:disabled,
+.sessions button:disabled,
+button.primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.link-button {
+  height: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.message button.link-button {
+  color: #1976d2;
+  text-decoration: underline;
+}
+
+.courses tr.selected td {
+  background: #e3f2fd;
+}
+
+.panel {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.panel h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.panel h3 {
+  margin: 24px 0 12px;
+  font-size: 15px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sub-panel {
+  margin-top: 8px;
+}
+
+.muted {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.error-code {
+  color: #9ca3af;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-form.inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.admin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.admin-form input,
+.admin-form select {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+  background: #fff;
+}
+
+.admin-form input[type='number'] {
+  width: 90px;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sessions {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.sessions th,
+.sessions td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.sessions th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.sessions td.actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- 공통 메뉴 바 ---- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #1976d2;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  max-width: 1200px;
+  height: 56px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.app-brand {
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.app-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.app-nav a {
+  padding: 8px 14px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-nav a:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.app-nav a.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ---- 관리자 회차 명단 (/admin/sessions/:id/roster, FR-08) ---- */
+
+.sessions td.actions .roster-link {
+  align-self: center;
+  margin-left: 4px;
+  color: #1976d2;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.roster-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+.roster-back {
+  color: #1976d2;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.roster-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+
+.roster-title {
+  margin: 0 0 8px;
+  text-align: left;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.roster-meta {
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.roster-section {
+  margin-top: 32px;
+}
+
+.roster-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.roster-section h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.roster-count {
+  margin-left: 4px;
+  color: #1976d2;
+}
+
+.roster-card {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.roster-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.roster-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.roster-btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.roster-btn.complete {
+  border: 1px solid #1976d2;
+  background: #1976d2;
+  color: #fff;
+}
+
+.roster-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.roster-table th,
+.roster-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #eef0f3;
+  text-align: left;
+}
+
+.roster-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.roster-table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.roster-table .check {
+  width: 64px;
+  text-align: center;
+}
+
+.roster-table input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: #1976d2;
+  cursor: pointer;
+}
+
+.roster-result {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.roster-result p {
+  margin: 0;
+}
+
+.roster-result p + p {
+  margin-top: 4px;
+}
+
+.roster-result.success {
+  background: #edf7ed;
+  color: #1e4620;
+}
+
+.roster-result.warning {
+  background: #fff4e5;
+  color: #663c00;
+}
+
+.roster-page .message {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.roster-page .message.error {
+  background: #fdecea;
+}
+
+.roster-table input[type='checkbox']:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.enroll-confirmed {
+  background: #2e7d32;
+  color: #fff;
+}
+
+.enroll-completed {
+  background: #1976d2;
+  color: #fff;
+}
+
+.enroll-waiting {
+  background: #fff4e5;
+  color: #b26a00;
+}
+
+@media (max-width: 600px) {
+  .roster-page {
+    padding: 20px 16px 48px;
+  }
+
+  .roster-section-head {
+    flex-wrap: wrap;
+  }
+
+  .roster-actions {
+    flex-wrap: wrap;
+  }
+
+  .roster-table th:nth-child(4),
+  .roster-table td:nth-child(4) {
+    display: none;
+  }
+}

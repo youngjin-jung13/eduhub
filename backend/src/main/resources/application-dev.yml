@@ -5,6 +5,11 @@ spring:
     url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
     username: ${DB_USER}
     password: ${DB_PASSWORD}
+    hikari:
+      # FR-03/FR-04 비관적 락(SELECT ... FOR UPDATE) 대기 상한. Hibernate 6.6 PostgreSQLDialect는
+      # jakarta.persistence.lock.timeout 힌트의 양수 값을 무시하므로 연결 단위로 건다.
+      # 초과 시 SQLSTATE 55P03 → CannotAcquireLockException → 409 LOCK_TIMEOUT. (PostgreSQL 실측은 FR-04에서)
+      connection-init-sql: SET lock_timeout = '3s'
   jpa:
     properties:
       hibernate:

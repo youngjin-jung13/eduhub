@@ -3,7 +3,9 @@ package com.example.eduhub.course.api;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** test 프로필의 예시 데이터(db/seed, 17건) 기준. */
@@ -90,6 +93,77 @@ class CourseControllerTest {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.status").value(400))
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  // ---- FR-01 상태 필터 (V1_1 시드: OPEN 13건, CLOSED 4건) ----
+
+  @Test
+  void list_statusOpen_filtersOnServer() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses").param("status", "OPEN"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(13))
+        .andExpect(jsonPath("$.totalPages").value(2))
+        .andExpect(jsonPath("$.content", hasSize(10)))
+        .andExpect(jsonPath("$.content[*].status", everyItem(is("OPEN"))));
+  }
+
+  @Test
+  void list_statusClosed_filtersOnServer() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses").param("status", "CLOSED"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(4))
+        .andExpect(jsonPath("$.totalPages").value(1))
+        .andExpect(jsonPath("$.content[*].status", everyItem(is("CLOSED"))))
+        .andExpect(jsonPath("$.content[*].statusName", everyItem(is("종료"))));
+  }
+
+  /** "데이터": 파이썬 데이터 분석(OPEN, DATA), 데이터 모델링(CLOSED, DATA). */
+  @Test
+  void list_keywordAndStatus_combined() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses").param("keyword", "데이터").param("status", "CLOSED"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].title").value("데이터 모델링"));
+    mockMvc
+        .perform(
+            get("/api/v1/courses")
+                .param("keyword", "데이터")
+                .param("category", "DATA")
+                .param("status", "OPEN"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].title").value("파이썬 데이터 분석"));
+  }
+
+  @Test
+  void list_unknownStatus_isBadRequest() throws Exception {
+    mockMvc
+        .perform(get("/api/v1/courses").param("status", "PENDING"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.status").value(400))
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  // ---- 관리자 목록 상단 고정: test 프로필은 고정 과정이 설정되지 않음 → pinned=true여도 ID 순 ----
+
+  @Test
+  void list_pinnedWithoutConfiguredTitles_keepsIdOrder() throws Exception {
+    String withoutPinned =
+        mockMvc
+            .perform(get("/api/v1/courses").param("size", "100"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    mockMvc
+        .perform(get("/api/v1/courses").param("pinned", "true").param("size", "100"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(17))
+        .andExpect(jsonPath("$.content[0].title").value("클린 아키텍처"))
+        .andExpect(content().json(withoutPinned, JsonCompareMode.STRICT));
   }
 
   // ---- FR-02 상세 (db/seed/R__seed_course_sessions.sql 기준) ----
@@ -200,10 +274,14 @@ class CourseControllerTest {
 
   // ---- 공통 오류 응답 (실제 MVC 설정 기준) ----
 
+  /**
+   * FR-03 보안 도입 후: 공개 경로가 아닌 곳은 기본 거부라 익명은 401이다 (SecurityConfigTest). 404 형식 확인을 위해 로그인한 사용자로
+   * 요청한다.
+   */
   @Test
   void unknownRoute_isNotFoundWithGenericCode() throws Exception {
     mockMvc
-        .perform(get("/api/v1/no-such-route"))
+        .perform(get("/api/v1/no-such-route").with(user("any-user").roles("USER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.status").value(404))
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));

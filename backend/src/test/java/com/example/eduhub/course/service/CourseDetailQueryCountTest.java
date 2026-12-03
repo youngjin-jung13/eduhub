@@ -16,7 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 /**
  * NFR-02: 과정 상세 조회의 SQL 실행 수를 정확히 검사한다 (N+1 방지). 통계는 이 테스트에서만 켠다.
  *
- * <p>FR-02 기간(SessionSeatCounter 구현 없음): 회차 유무와 관계없이 2회. FR-04에서 구현이 생기면 회차 있음 = 3회로 바꾼다.
+ * <p>회차 있음 = 3회(과정, 회차, 확정 인원 group by 1회 — EnrollmentSeatCounter), 회차 없음 = 2회(집계 생략).
  */
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("test")
@@ -34,14 +34,14 @@ class CourseDetailQueryCountTest {
   }
 
   @Test
-  void detail_withSessions_executesTwoStatements() {
+  void detail_withSessions_executesThreeStatements() {
     long courseId = idOf("클린 아키텍처");
     statistics.clear();
 
     CourseDetailResponse detail = courseService.getDetail(courseId);
 
     assertThat(detail.sessions()).hasSize(3);
-    assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+    assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
   }
 
   @Test

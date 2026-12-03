@@ -133,6 +133,68 @@ class CourseSessionRepositoryTest {
         new CourseSession(course, BASE, BASE.plusHours(1), "   ", 10, CourseSessionStatus.OPEN));
   }
 
+  // ---- FR-03 락 조회·version ----
+
+  @Test
+  void findByIdForUpdate_returnsOnlyThatSession() {
+    CourseSession target = save(BASE, 20);
+    save(BASE.plusDays(1), 10);
+    entityManager.clear();
+
+    assertThat(courseSessionRepository.findByIdForUpdate(target.getId()))
+        .get()
+        .extracting(CourseSession::getId)
+        .isEqualTo(target.getId());
+    assertThat(courseSessionRepository.findByIdForUpdate(999_999L)).isEmpty();
+  }
+
+  /** 과정 종료의 락 순서: 시작 일시가 아니라 ID 오름차순. 다른 과정의 회차는 포함하지 않는다. */
+  @Test
+  void findAllByCourseIdOrderByIdForUpdate_ordersById() {
+    CourseSession first = save(BASE.plusDays(7), 20);
+    CourseSession second = save(BASE, 10);
+    CourseSession third = save(BASE.minusYears(79), 5);
+    Course other =
+        courseRepository.save(new Course("다른 테스트 과정", CourseCategory.DATA, CourseStatus.OPEN));
+    courseSessionRepository.saveAndFlush(
+        new CourseSession(other, BASE, BASE.plusHours(1), "본사", 10, CourseSessionStatus.OPEN));
+    entityManager.clear();
+
+    List<CourseSession> locked =
+        courseSessionRepository.findAllByCourseIdOrderByIdForUpdate(course.getId());
+
+    assertThat(locked)
+        .extracting(CourseSession::getId)
+        .containsExactly(first.getId(), second.getId(), third.getId());
+  }
+
+  @Test
+  void update_incrementsSessionVersion() {
+    CourseSession saved = save(BASE, 20);
+    assertThat(saved.getVersion()).isZero();
+
+    saved.update(BASE, BASE.plusHours(9), "온라인", 30, 0, BASE.minusDays(1));
+    courseSessionRepository.flush();
+    assertThat(saved.getVersion()).isEqualTo(1L);
+
+    saved.close();
+    courseSessionRepository.flush();
+    assertThat(saved.getVersion()).isEqualTo(2L);
+  }
+
+  /** DB에서 UTC로 읽힌 값과 같은 순간을 +09:00으로 보내도 변경으로 보지 않는다. */
+  @Test
+  void updateWithSameInstant_keepsSessionVersion() {
+    CourseSession saved = save(BASE, 20);
+    entityManager.clear();
+    CourseSession loaded = courseSessionRepository.findByIdForUpdate(saved.getId()).orElseThrow();
+
+    loaded.update(BASE, BASE.plusHours(9), "본사 3층 대회의실", 20, 0, BASE.minusDays(1));
+    courseSessionRepository.flush();
+
+    assertThat(loaded.getVersion()).isZero();
+  }
+
   private void assertViolation(CourseSession session) {
     assertThatThrownBy(() -> courseSessionRepository.saveAndFlush(session))
         .isInstanceOf(DataIntegrityViolationException.class);

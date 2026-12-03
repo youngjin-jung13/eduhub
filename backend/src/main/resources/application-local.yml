@@ -6,4 +6,12 @@ spring:
     username: sa
     password:
   flyway:
-    locations: classpath:db/migration,classpath:db/seed
+    # db/seed-local: 로컬 데모·화면 캡처용 추가 예시 과정 (local 전용, test 프로필에는 없음)
+    locations: classpath:db/migration,classpath:db/seed,classpath:db/seed-local
+
+eduhub:
+  course-list:
+    # 로컬 데모·캡처용: 관리자 목록(/admin/courses, pinned=true)에서 맨 위에 고정할 과정명 (순서대로)
+    pinned-titles:
+      - "[FR-03 확인] 관리자 테스트 과정(수정)"
+      - "[FR-03 테스트] Spring 실전"

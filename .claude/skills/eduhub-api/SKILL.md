@@ -1,6 +1,6 @@
 ---
 name: eduhub-api
-description: EduHub Spring Boot 백엔드 REST API를 승인된 설계 문서 기준으로 구현한다. 요구사항·설계 확인 → 기존 코드·테스트 파악 → implementer로 구현 → reviewer·critical-reviewer 검토 → 수정 → 테스트·빌드 검증 순서로 진행한다. 커밋·푸시는 하지 않는다. 사용법 /eduhub-api FR-02
+description: EduHub 백엔드에 REST API를 추가하거나 바꿀 때 쓰는 팀 절차. 새 엔드포인트 추가, 기존 API의 요청·응답·상태 코드 변경, 새 기능(FR)의 백엔드 구현, 테이블·엔티티·DTO 추가처럼 backend/의 Controller·Service·Repository를 건드리는 작업이면 시작 전에 읽는다. 프론트 화면만 바꾸는 작업에는 쓰지 않는다.
 argument-hint: FR-xx (예: FR-02) 또는 구현할 API 설명
 ---
 
