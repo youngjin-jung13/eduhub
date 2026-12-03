@@ -1,0 +1,28 @@
+# 스테이징 PC용 (NFR-06). 접속 정보·계정은 변수만 쓰고 기본값을 두지 않는다 → 값이 없으면 기동에 실패한다.
+# 값은 GitHub Environment "staging"의 Secrets에 있고, 배포 스크립트(scripts/deploy-backend.ps1)가
+# 스테이징 PC의 <BACKEND_ROOT>\config\application.properties로 써 준다. 저장소에는 값이 없다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # dev와 같은 이유: FR-03/FR-04 비관적 락 대기 상한
+      connection-init-sql: SET lock_timeout = '3s'
+
+eduhub:
+  admin:
+    username: ${EDUHUB_ADMIN_USERNAME}
+    password: ${EDUHUB_ADMIN_PASSWORD}
+  user:
+    username: ${EDUHUB_USER_USERNAME}
+    password: ${EDUHUB_USER_PASSWORD}
+
+# 스테이징·운영에서는 Swagger UI를 끈다. 스테이징은 API 문서(JSON)만 남겨 계약 확인(NFR-04)에 쓴다.
+springdoc:
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO

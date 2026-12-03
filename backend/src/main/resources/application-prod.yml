@@ -1,0 +1,28 @@
+# 운영용 (NFR-06). 접속 정보·계정은 변수만 쓰고 기본값을 두지 않는다.
+# 실제 값은 운영 비밀 저장소에만 있다. 개발 PC와 이 저장소에는 운영 값이 없다.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET lock_timeout = '3s'
+
+eduhub:
+  admin:
+    username: ${EDUHUB_ADMIN_USERNAME}
+    password: ${EDUHUB_ADMIN_PASSWORD}
+  user:
+    username: ${EDUHUB_USER_USERNAME}
+    password: ${EDUHUB_USER_PASSWORD}
+
+# 운영에서는 Swagger UI와 API 문서 엔드포인트를 모두 끈다.
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
