@@ -112,6 +112,7 @@ Get-Content C:\eduhub-staging\backend\deploy-history.log -Tail 1                
 | `Backend did not stop …` | `Get-NetTCPConnection -LocalPort 8080 -State Listen` 으로 8080을 쓰는 프로세스 확인. 손으로 띄운 백엔드(`bootRun` 등)면 끄고 다시 |
 | `FAILED: … did not answer …, restoring …` | 새 버전이 기동 실패, 이전 버전으로 자동 복구됨. 원인은 3-4의 로그 확인 |
 | `Stop-ScheduledTask` 에서 `액세스가 거부되었습니다` | 작업을 러너 계정으로 등록했는지 확인 (6절 처음 설정) |
+| 로그에 `UnsupportedClassVersionError` (`class file version 65.0`) | 작업이 Java 21 미만으로 jar를 실행함 → 6절 처음 설정 5의 `-JavaExe`로 다시 등록 |
 
 ## 3. 백엔드 롤백 (스테이징)
 
@@ -218,13 +219,29 @@ git switch -c hotfix/<짧은-설명>
 | 운영 비밀 값 | 운영 비밀 저장소. 개발 PC·이 저장소에는 두지 않는다 |
 | 장애 연락 | 팀 채널 (담당자 이름은 팀에서 채운다) |
 
-**스테이징 PC 처음 설정 (한 번만, 관리자 PowerShell)**
+**스테이징 PC 처음 설정 (한 번만, 순서대로)**
+
+1. **승인 게이트 먼저** (GitHub 화면): Settings → Environments → `staging` → **Required reviewers**에 승인자 추가, **Deployment branches and tags**를 `main`으로 제한 → Save protection rules.
+   워크플로우가 처음 돌 때 GitHub가 `staging`을 **보호 규칙 없이** 자동으로 만들기 때문에, 이것을 하기 전에 러너를 붙이면 대기 중이던 deploy 잡이 승인 없이 실행된다.
+   Actions에 `Waiting for a runner`로 대기 중인 **Deploy backend** 실행이 있으면 **Cancel workflow**로 먼저 취소한다.
+2. Secrets 7개와 Variables 2개 등록 (위 표)
+3. 스테이징 DB: PostgreSQL을 준비하고 `DB_URL`(예: `jdbc:postgresql://localhost:5432/eduhub_staging`)을 Secrets에 넣는다
+4. 러너 설치: Settings → Actions → Runners → **New self-hosted runner** (Windows, x64)의 명령. 이름표에 `eduhub-staging`, 서비스로 실행
+5. 관리자 PowerShell에서 실행 정책과 작업 등록
 
 ```powershell
+Get-ExecutionPolicy -Scope LocalMachine      # RemoteSigned가 아니면 다음 줄
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope LocalMachine
+```
+
+**`-JavaExe`에 JDK 21의 java.exe를 지정한다.** jar는 Java 21로 빌드되는데, 이 PC의 시스템 PATH에 있는 `java`는 Java 11(Zulu 11)이다. 지정하지 않으면 스크립트가 `Java 11 … is too old`로 등록을 멈춘다.
+
+```powershell
 cd D:\claude
-powershell -ExecutionPolicy Bypass -File .\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -User <러너 서비스 계정>
+powershell -ExecutionPolicy Bypass -File .\scripts\register-backend-task.ps1 -Root C:\eduhub-staging\backend -User <러너 서비스 계정> -JavaExe "C:\Users\GSOL-PC-031\.jdks\jdk-21.0.13+9\bin\java.exe"
 Get-ScheduledTask -TaskName EduHubBackend | Select-Object TaskName, State      # Ready
 ```
 
-러너는 Settings → Actions → Runners → **New self-hosted runner** (Windows, x64)의 명령으로 설치하고, 이름표에 `eduhub-staging`을 넣는다. 설치 후 Actions → **Runner check** → **Run workflow**로 확인한다.
+러너 서비스 계정이 `C:\Users\GSOL-PC-031\.jdks\...`를 읽을 수 없으면 백엔드가 뜨지 않는다. 그럴 때는 JDK 21을 **모든 사용자용**(예: `C:\Program Files\...`)으로 설치하고 그 경로로 다시 등록한다.
+
+6. 확인: Actions → **Runner check** → **Run workflow**. `2.` 단계에 `task java: Java 21 at …`가 나오면 준비 끝
