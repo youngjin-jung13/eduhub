@@ -45,12 +45,26 @@ tasks.withType<Test> {
     finalizedBy(tasks.jacocoTestReport)
 }
 
-// NFR-05: 커버리지는 지금은 리포트만 만든다. 70% 기준은 서비스 계층이 생기는 3주차에 건다.
 tasks.jacocoTestReport {
     dependsOn(tasks.test)
     reports {
         html.required = true
         xml.required = true
+    }
+}
+
+// NFR-05: 서비스 계층(*Service 클래스) 라인 커버리지 70% 미만이면 실패한다. CI에서 실행.
+tasks.jacocoTestCoverageVerification {
+    dependsOn(tasks.test)
+    violationRules {
+        rule {
+            element = "CLASS"
+            includes = listOf("com.example.eduhub.*.*Service")
+            limit {
+                counter = "LINE"
+                minimum = "0.70".toBigDecimal()
+            }
+        }
     }
 }
 
