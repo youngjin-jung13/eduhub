@@ -22,21 +22,29 @@ jobs:
           "Workdir: $(Get-Location)"
           "PS:      $($PSVersionTable.PSVersion)"
 
-      - name: 2. Prerequisites - Java 21, EduHubBackend task
+      # 배포 잡 자체는 java가 필요 없다 (빌드는 ubuntu). 백엔드를 띄우는 EduHubBackend 작업의 java가 21 이상이어야 한다.
+      - name: 2. Prerequisites - EduHubBackend task and its Java 21+
         shell: powershell
         run: |
+          function Get-JavaMajor([string]$exe) {
+            $line = (cmd /c "`"$exe`" -version 2>&1" | Select-Object -First 1)
+            if ($line -notmatch 'version "(\d+)(?:\.(\d+))?') { return 0 }
+            if ($Matches[1] -eq '1') { [int]$Matches[2] } else { [int]$Matches[1] }
+          }
           $ok = $true
           $java = Get-Command java.exe -ErrorAction SilentlyContinue
-          if ($java) {
-            "java: $($java.Source)"
-            cmd /c "java -version 2>&1"
-          } else {
-            "java: NOT FOUND - install JDK 21 on the system PATH, then restart the runner service"
-            $ok = $false
-          }
+          if ($java) { "PATH java (info only): Java $(Get-JavaMajor $java.Source) at $($java.Source)" }
+          else { "PATH java (info only): none" }
           $task = Get-ScheduledTask -TaskName EduHubBackend -ErrorAction SilentlyContinue
           if ($task) {
             "task: EduHubBackend ($($task.State)), runs as $($task.Principal.UserId)"
+            $exe = $task.Actions[0].Execute
+            $major = Get-JavaMajor $exe
+            if ($major -ge 21) { "task java: Java $major at $exe" }
+            else {
+              "task java: Java $major at $exe - TOO OLD (21+ needed). Re-register with -JavaExe <JDK 21>\bin\java.exe"
+              $ok = $false
+            }
           } else {
             "task: EduHubBackend NOT FOUND (or this account cannot see it) - run scripts\register-backend-task.ps1"
             $ok = $false

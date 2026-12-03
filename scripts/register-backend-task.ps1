@@ -6,11 +6,22 @@
 param(
     [string]$Root = (Join-Path $PSScriptRoot '..\run\backend'),
     [string]$TaskName = 'EduHubBackend',
-    [string]$JavaExe = (Get-Command java.exe).Source,      # JDK 21 이상의 java.exe
+    [string]$JavaExe = (Get-Command java.exe).Source,      # JDK 21 이상의 java.exe. PATH의 java가 21 미만이면 직접 지정한다
     [string]$SpringProfile = 'staging',
     [Parameter(Mandatory = $true)][string]$User             # self-hosted runner 서비스와 같은 계정을 권장
 )
 $ErrorActionPreference = 'Stop'
+
+# jar는 Java 21로 빌드된다. 시스템 PATH의 java가 더 낮으면(예: Java 11) 작업이 떠도 백엔드가 곧바로 죽으므로 등록 전에 막는다.
+# java -version 첫 줄: 'openjdk version "21.0.13"' 또는 'java version "1.8.0_202"'(1.x는 두 번째 숫자가 주 버전)
+$verLine = (cmd /c "`"$JavaExe`" -version 2>&1" | Select-Object -First 1)
+if ($verLine -notmatch 'version "(\d+)(?:\.(\d+))?') { throw "Cannot read the Java version of ${JavaExe}: $verLine" }
+$major = if ($Matches[1] -eq '1') { [int]$Matches[2] } else { [int]$Matches[1] }
+if ($major -lt 21) {
+    throw "Java $major at $JavaExe is too old (21+ needed). Pass -JavaExe <JDK 21 path>\bin\java.exe"
+}
+Write-Host "Java $major : $JavaExe"
+
 $Root = (New-Item -ItemType Directory -Force -Path $Root).FullName
 New-Item -ItemType Directory -Force -Path (Join-Path $Root 'releases'), (Join-Path $Root 'logs'), (Join-Path $Root 'config') | Out-Null
 
